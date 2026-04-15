@@ -1,0 +1,36 @@
+# ==========================================
+# 1. SEGURIDAD (¡Lo más importante!)
+# ==========================================
+# Nunca subir contraseñas ni credenciales
+.env
+
+# ==========================================
+# 2. ENTORNOS VIRTUALES
+# ==========================================
+# No subir el entorno porque pesa mucho y depende de cada PC
+venv/
+env/
+.venv/
+
+# ==========================================
+# 3. ARCHIVOS TEMPORALES DE PYTHON
+# ==========================================
+# Python crea estos archivos compilados automáticamente, no los necesitamos
+__pycache__/
+*.py[cod]
+*$py.class
+
+# ==========================================
+# 4. DATOS Y EXTRACCIONES LOCALES
+# ==========================================
+# No subimos los CSVs extraídos para no saturar el repositorio
+*.csv
+*.xlsx
+*.db
+*.sqlite3
+
+# ==========================================
+# 5. CONFIGURACIONES DEL EDITOR (VS Code)
+# ==========================================
+# Ajustes visuales de tu editor local
+.vscode/
