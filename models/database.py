@@ -21,8 +21,6 @@ class DatabaseModel:
                 database=self.database
             )
         except mysql.connector.Error as e:
-            # En MVC estricto, el modelo no hace prints.
-            # Debería lanzar una excepción para que el Controlador avise a la Vista.
             raise Exception(f"Error de conexión a la BD: {e}")
 
     def ejecutar_consulta(self, query, params=None):
@@ -34,3 +32,28 @@ class DatabaseModel:
         cursor.close()
         conexion.close()
         return resultados
+
+    def guardar_prediccion(self, tipo_sorteo, estrategia, numeros, sb, metodo):
+        """Guarda una jugada específica en la tabla de recomendaciones."""
+        sql = """INSERT INTO recomendaciones_baloto 
+                 (tipo_sorteo, estrategia, b1, b2, b3, b4, b5, super_balota, metodo) 
+                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"""
+        try:
+            # 1. CORRECCIÓN: Usamos tu método self.conectar()
+            conexion = self.conectar()
+            cursor = conexion.cursor()
+            
+            # 2. Blindaje: Forzamos a int nativo de Python
+            datos = (tipo_sorteo, estrategia, int(numeros[0]), int(numeros[1]), 
+                     int(numeros[2]), int(numeros[3]), int(numeros[4]), int(sb), metodo)
+            
+            cursor.execute(sql, datos)
+            conexion.commit()
+            cursor.close()
+            conexion.close()
+            return True
+            
+        except Exception as e:
+            # 3. Evitamos los "fallos silenciosos"
+            print(f"\n[❌] ERROR CRÍTICO EN DB: {e}")
+            return False

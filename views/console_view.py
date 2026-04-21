@@ -7,7 +7,8 @@ class ConsoleView:
         print("2. 📊 Ver Estadísticas (Calientes/Fríos)")
         print("3. 🧠 Consultar Inteligencia Artificial")
         print("4. 🥊 Combate: IA vs Estadística")
-        print("5. 🚪 Salir")
+        print("5. ⏳ Viaje en el Tiempo (Backtesting)")
+        print("6. 🚪 Salir")
         return input("\nSeleccione una opción: ")
 
     def mostrar_mensaje(self, mensaje, exito=True):
@@ -42,3 +43,30 @@ class ConsoleView:
             print("🤝 ¡EMPATE TÉCNICO! Ambas ciencias llegaron a la misma conclusión.")
         else:
             print("⚔️ ¡DESACUERDO! Tienen opiniones diferentes. ¿A quién le apostarías?")
+            
+    def pedir_tipo_sorteo(self):
+        print("\n--- Seleccione el Sorteo ---")
+        print("1. Baloto")
+        print("2. Revancha")
+        op = input("Selección: ")
+        return "Baloto" if op == "1" else "Revancha"
+
+    def preguntar_guardar(self):
+        return input("\n¿Deseas guardar esta predicción en la base de datos? (s/n): ").lower() == 's'
+    
+    
+    # Añade esto al final de tu clase ConsoleView:
+    def mostrar_backtesting(self, tipo, precision, reporte):
+        print("\n" + "="*55)
+        print(f"      ⏳ RESULTADOS DE BACKTESTING: {tipo.upper()} ⏳")
+        print("="*55)
+        print("La IA no pudo ver estos sorteos. Tuvo que predecirlos")
+        print("basándose únicamente en su entrenamiento del pasado.\n")
+        print(f"🎯 Precisión Real (Datos No Vistos): {precision:.2f}%\n")
+        print("--- DETALLE DE LOS SORTEOS OCULTOS ---")
+        
+        for i, res in enumerate(reporte):
+            marca = "✅ ACERTO" if res['sb_real'] == res['sb_predicha'] else "❌ FALLO"
+            print(f"Sorteo -{i+1}: Balotas {res['jugada']}")
+            print(f"           SB Real: [{res['sb_real']}] | Predicción IA: [{res['sb_predicha']}] -> {marca}\n")
+        print("="*55 + "\n")
