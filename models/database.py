@@ -39,11 +39,10 @@ class DatabaseModel:
                  (tipo_sorteo, estrategia, b1, b2, b3, b4, b5, super_balota, metodo) 
                  VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)"""
         try:
-            # 1. CORRECCIÓN: Usamos tu método self.conectar()
             conexion = self.conectar()
             cursor = conexion.cursor()
             
-            # 2. Blindaje: Forzamos a int nativo de Python
+            # Blindaje: Forzamos a int nativo de Python para evitar errores de tipo
             datos = (tipo_sorteo, estrategia, int(numeros[0]), int(numeros[1]), 
                      int(numeros[2]), int(numeros[3]), int(numeros[4]), int(sb), metodo)
             
@@ -54,6 +53,37 @@ class DatabaseModel:
             return True
             
         except Exception as e:
-            # 3. Evitamos los "fallos silenciosos"
             print(f"\n[❌] ERROR CRÍTICO EN DB: {e}")
             return False
+
+    def limpiar_duplicados(self):
+        """Elimina registros duplicados en la tabla sorteos_baloto y aplica el candado."""
+        sql_delete = """
+            DELETE t1 FROM sorteos_baloto t1
+            INNER JOIN sorteos_baloto t2 
+            WHERE t1.id_sorteo > t2.id_sorteo 
+            AND t1.fecha = t2.fecha 
+            AND t1.tipo_sorteo = t2.tipo_sorteo
+        """
+        try:
+            conexion = self.conectar()
+            cursor = conexion.cursor()
+            
+            # 1. Ejecutamos el borrado de clones
+            cursor.execute(sql_delete)
+            filas_borradas = cursor.rowcount
+            
+            # 2. Intentamos crear el "candado" de seguridad
+            try:
+                cursor.execute("ALTER TABLE sorteos_baloto ADD UNIQUE(tipo_sorteo, fecha)")
+            except:
+                pass # Si el candado ya existe, ignoramos el error en silencio
+                
+            conexion.commit()
+            cursor.close()
+            conexion.close()
+            return True, filas_borradas
+            
+        except Exception as e:
+            print(f"\n[❌] ERROR AL LIMPIAR DB: {e}")
+            return False, 0

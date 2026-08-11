@@ -4,7 +4,10 @@ import asyncio
 from models.scraper import ScraperModel
 from models.analytics import AnalyticsModel
 from models.ml_engine import MLEngine
+from models.quant_engine import QuantEngine
 from models.database import DatabaseModel
+from models.portfolio import PortfolioGenerator
+from models.lstm_engine import LSTMEngine
 import os
 
 ctk.set_appearance_mode("dark")
@@ -18,6 +21,9 @@ class DesktopApp(ctk.CTk):
         self.db = DatabaseModel()
         self.analytics = AnalyticsModel()
         self.ia = MLEngine()
+        self.quant = QuantEngine()
+        self.portfolio = PortfolioGenerator()
+        self.lstm = LSTMEngine()
         self.scraper = ScraperModel(os.getenv("URL_BALOTO", "https://baloto.com/resultados"))
 
         # --- Configuración de la Ventana ---
@@ -29,12 +35,12 @@ class DesktopApp(ctk.CTk):
         # --- Panel Lateral ---
         self.sidebar = ctk.CTkFrame(self, width=220, corner_radius=0)
         self.sidebar.grid(row=0, column=0, sticky="nsew")
-        self.sidebar.grid_rowconfigure(8, weight=1)
+        self.sidebar.grid_rowconfigure(11, weight=1) 
 
         self.logo_label = ctk.CTkLabel(self.sidebar, text="🎱 BALOTO IA", font=ctk.CTkFont(size=20, weight="bold"))
         self.logo_label.grid(row=0, column=0, padx=20, pady=(20, 10))
 
-        # 🟢 NUEVO: Selector de Juego
+        # Selector de Juego
         self.juego_var = ctk.StringVar(value="Baloto")
         self.selector_juego = ctk.CTkSegmentedButton(self.sidebar, values=["Baloto", "Revancha"], variable=self.juego_var)
         self.selector_juego.grid(row=1, column=0, padx=10, pady=(0, 20), sticky="ew")
@@ -54,6 +60,18 @@ class DesktopApp(ctk.CTk):
 
         self.btn_backtest = ctk.CTkButton(self.sidebar, text="⏳ Backtesting", command=self.run_backtest)
         self.btn_backtest.grid(row=6, column=0, padx=20, pady=10)
+
+        self.btn_quant = ctk.CTkButton(self.sidebar, text="📈 Modelo Quant (Simons)", command=self.run_quant, fg_color="#005b96", hover_color="#003f68")
+        self.btn_quant.grid(row=7, column=0, padx=20, pady=10)
+        
+        self.btn_portafolio = ctk.CTkButton(self.sidebar, text="🎫 Armar Portafolio", command=self.run_portafolio, fg_color="#6A0DAD", hover_color="#4B0082")
+        self.btn_portafolio.grid(row=8, column=0, padx=20, pady=10)
+
+        self.btn_lstm = ctk.CTkButton(self.sidebar, text="🧠 Deep Learning (LSTM)", command=self.run_lstm, fg_color="#333333", hover_color="#1a1a1a")
+        self.btn_lstm.grid(row=9, column=0, padx=20, pady=10)
+
+        self.btn_limpiar = ctk.CTkButton(self.sidebar, text="🧹 Limpiar DB", command=self.run_limpiar, fg_color="#8B0000", hover_color="#5C0000")
+        self.btn_limpiar.grid(row=10, column=0, padx=20, pady=10)
 
         # --- Pantalla Principal ---
         self.main_frame = ctk.CTkFrame(self)
@@ -96,7 +114,6 @@ class DesktopApp(ctk.CTk):
         if t[0]: self.log(f"🌤️ Tibia:    {t[0]} | SB: [{t[1]}]")
         if f[0]: self.log(f"🧊 Fría:     {f[0]} | SB: [{f[1]}]")
         
-        # Guardado en DB
         if c[0]: self.db.guardar_prediccion(tipo, "Caliente", c[0], c[1], "Estadistica")
         if t[0]: self.db.guardar_prediccion(tipo, "Tibia", t[0], t[1], "Estadistica")
         if f[0]: self.db.guardar_prediccion(tipo, "Fria", f[0], f[1], "Estadistica")
@@ -141,15 +158,108 @@ class DesktopApp(ctk.CTk):
 
     def run_backtest(self):
         tipo = self.juego_var.get()
-        self.log(f"\n[⏳] Iniciando Backtesting para {tipo} (Ocultando 5 sorteos)...")
+        self.log(f"\n[⏳] Iniciando Backtesting Walk-Forward para {tipo}...")
         exito, precision, reporte = self.ia.ejecutar_backtesting(tipo, 5)
         if exito:
-            self.log(f"🎯 Precisión Real (Datos No Vistos): {precision:.2f}%\n")
+            self.log(f"🎯 Eficiencia en Top-3 Probabilidades: {precision:.2f}%\n")
             for i, res in enumerate(reporte):
-                marca = "✅ ACERTÓ" if res['sb_real'] == res['sb_predicha'] else "❌ FALLÓ"
-                self.log(f"Oculto -{i+1}: {res['jugada']} | Real: [{res['sb_real']}] | Predijo: [{res['sb_predicha']}] -> {marca}")
+                self.log(f"Oculto -{len(reporte)-i}: Jugada {res['jugada']} | Real: [{res['sb_real']}] | Predicciones IA: [{res['sb_predicha']}] -> {res['marca']}")
         else:
             self.log("[❌] Error en backtesting.")
+
+    def run_quant(self):
+        tipo = self.juego_var.get()
+        self.log(f"\n[📈] Iniciando Análisis Quant (Jim Simons) para {tipo}...")
+        self.log("[⚙️] Aplicando: Modelos de Markov, Reversión a la Media y PCA...")
+        
+        if self.quant.entrenar(tipo):
+            self.log(f"[✅] Entrenamiento Quant completado. Precisión teórica: {self.quant.precision:.2f}%")
+            
+            top_5, _ = self.analytics.obtener_top_historico(tipo)
+            prediccion_sb = self.quant.predecir(*top_5)
+            self.log(f"🔮 PREDICCIÓN QUANT: Para la jugada {top_5}, predice SB: [{prediccion_sb}]")
+            
+            self.db.guardar_prediccion(tipo, "Quant_Simons", top_5, prediccion_sb, "Quant Finance")
+            self.log("[💾] Predicción Quant guardada en MySQL.")
+            
+            self.log("\n[⏳] Evaluando el Modelo Quant en 5 sorteos ocultos...")
+            exito, precision, reporte = self.quant.ejecutar_backtesting(tipo, 5)
+            if exito:
+                self.log(f"🎯 Precisión Real Quant (Datos no vistos): {precision:.2f}%")
+                for i, res in enumerate(reporte):
+                    marca = "✅ ACERTÓ" if res['sb_real'] == res['sb_predicha'] else "❌ FALLÓ"
+                    self.log(f" Oculto -{i+1}: {res['jugada']} | Real: [{res['sb_real']}] | Predijo: [{res['sb_predicha']}] -> {marca}")
+        else:
+            self.log("[❌] Error: Faltan datos para entrenar el modelo Quant.")
+            
+    def run_portafolio(self):
+        tipo = self.juego_var.get()
+        self.log(f"\n[🎫] Construyendo Portafolio Óptimo para {tipo}...")
+        self.log("[⚙️] Calculando diversificación de riesgo y aplicando filtro de Gauss...")
+
+        exito, tiquetes = self.portfolio.generar_portafolio(tipo)
+
+        if exito:
+            self.log(f"\n==================================================")
+            self.log(f" 💼 PORTAFOLIO DE INVERSIÓN: {tipo.upper()}")
+            self.log(f"==================================================")
+
+            costo_unitario = 5700 if tipo == "Baloto" else 7800
+            costo_total = costo_unitario * len(tiquetes)
+
+            for i, tiq in enumerate(tiquetes):
+                nums_str = " - ".join([str(n).zfill(2) for n in tiq['numeros']])
+                sb_str = str(tiq['sb']).zfill(2)
+                
+                self.log(f"\n🎟️ TIQUETE {i+1}: {tiq['nombre']}")
+                self.log(f"   Estrategia: {tiq['perfil']}")
+                self.log(f"   Jugada: [ {nums_str} ]  🔴 SB: [ {sb_str} ]")
+
+                self.db.guardar_prediccion(tipo, tiq['nombre'], tiq['numeros'], tiq['sb'], "Portafolio")
+
+            self.log(f"\n💰 INVERSIÓN TOTAL REQUERIDA: ${costo_total:,.0f} COP")
+            self.log("==================================================")
+            self.log("[💾] Las 4 estrategias han sido guardadas en la Base de Datos.")
+        else:
+            self.log("[❌] Error: No hay suficientes datos para armar el portafolio.")
+
+    def run_lstm(self):
+        tipo = self.juego_var.get()
+        self.log(f"\n[🧠] Encendiendo Red Neuronal Recurrente (LSTM) para {tipo}...")
+        self.log("[⚙️] Evaluando secuencias temporales... (El entrenamiento tomará entre 15 y 30 segundos)")
+        
+        def entrenar_y_predecir():
+            if self.lstm.entrenar(tipo):
+                prediccion_sb = self.lstm.predecir(tipo)
+                
+                # 🟢 En lugar de imprimir directamente, le pedimos al hilo principal (GUI) que lo haga
+                def actualizar_interfaz():
+                    self.log(f"[✅] Entrenamiento Deep Learning completado.")
+                    self.log(f"🔮 PREDICCIÓN RED NEURONAL: Basado en los últimos 5 sorteos, predice SB: [{prediccion_sb}]")
+                    self.log("[💾] Nota: Las predicciones de Deep Learning son experimentales (High-Tech).")
+                
+                self.after(0, actualizar_interfaz)
+            else:
+                def mostrar_error():
+                    self.log("[❌] Error: Faltan datos en la base de datos para entrenar la red neuronal.")
+                
+                self.after(0, mostrar_error)
+                
+        # Lanzamos el entrenamiento en un hilo separado
+        threading.Thread(target=entrenar_y_predecir, daemon=True).start()
+            
+    def run_limpiar(self):
+        self.log("\n[🧹] Analizando la base de datos en busca de sorteos duplicados...")
+        exito, eliminados = self.db.limpiar_duplicados()
+        
+        if exito:
+            if eliminados > 0:
+                self.log(f"[✅] ¡Limpieza exitosa! Se eliminaron {eliminados} clones que hacían trampa.")
+                self.log("[🔒] Se aplicó un candado de seguridad: El Scraper ya no podrá guardar duplicados.")
+            else:
+                self.log("[✅] La base de datos ya está impecable. No se encontraron duplicados.")
+        else:
+            self.log("[❌] Error crítico al intentar limpiar la base de datos. Asegúrate de haber actualizado 'models/database.py'.")
 
 if __name__ == "__main__":
     app = DesktopApp()
