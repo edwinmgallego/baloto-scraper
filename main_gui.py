@@ -7,8 +7,11 @@ from models.ml_engine import MLEngine
 from models.quant_engine import QuantEngine
 from models.database import DatabaseModel
 from models.portfolio import PortfolioGenerator
+from models.simulator import MonteCarloSimulator
 from models.lstm_engine import LSTMEngine
 import os
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from models.visualizer import DataVisualizer
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("green")
@@ -24,6 +27,8 @@ class DesktopApp(ctk.CTk):
         self.quant = QuantEngine()
         self.portfolio = PortfolioGenerator()
         self.lstm = LSTMEngine()
+        self.simulator = MonteCarloSimulator()
+        self.visualizer = DataVisualizer()
         self.scraper = ScraperModel(os.getenv("URL_BALOTO", "https://baloto.com/resultados"))
 
         # --- Configuración de la Ventana ---
@@ -72,6 +77,26 @@ class DesktopApp(ctk.CTk):
 
         self.btn_limpiar = ctk.CTkButton(self.sidebar, text="🧹 Limpiar DB", command=self.run_limpiar, fg_color="#8B0000", hover_color="#5C0000")
         self.btn_limpiar.grid(row=10, column=0, padx=20, pady=10)
+        self.btn_limpiar = ctk.CTkButton(self.sidebar, text="🧹 Limpiar DB", command=self.run_limpiar, fg_color="#8B0000", hover_color="#5C0000")
+        self.btn_limpiar.grid(row=10, column=0, padx=20, pady=10)
+
+        # --- NUEVO: Botón de Simulación ---
+        self.btn_simulador = ctk.CTkButton(self.sidebar, text="🎲 Simular Fuerza Bruta", command=self.run_simulator, fg_color="#8B0000", hover_color="#660000")
+        self.btn_simulador.grid(row=11, column=0, padx=20, pady=10)
+        # Botón de Gráficas
+        self.btn_graficas = ctk.CTkButton(
+            self.sidebar, 
+            text="📈 Ver Gráficas (Visual)", 
+            command=self.run_graficas, 
+            fg_color="#0055ff", 
+            hover_color="#0033aa"
+        )
+        self.btn_graficas.grid(row=12, column=0, padx=20, pady=10) 
+        
+        # Asegúrate de empujar el weight de la fila al 13
+        self.sidebar.grid_rowconfigure(13, weight=1)
+        # Opcional: Asegúrate de cambiar el self.sidebar.grid_rowconfigure de la línea 28 de 11 a 12
+        self.sidebar.grid_rowconfigure(12, weight=1)
 
         # --- Pantalla Principal ---
         self.main_frame = ctk.CTkFrame(self)
@@ -96,10 +121,27 @@ class DesktopApp(ctk.CTk):
     
     def run_scraper(self):
         self.log("\n[⏳] Iniciando motor de extracción...")
+        
         def tarea():
             nuevos = asyncio.run(self.scraper.ejecutar())
-            self.log(f"[✅] Extracción finalizada. {nuevos} registros nuevos.")
-        threading.Thread(target=tarea).start()
+            
+            # Usamos self.after para que imprima en la consola gráfica de forma segura
+            def actualizar_ui():
+                self.log(f"[✅] Extracción finalizada. {nuevos} registros nuevos.")
+                
+                # 🟢 LA MAGIA DE LA AUTOMATIZACIÓN: 
+                # Si entraron sorteos nuevos, borramos el cerebro viejo automáticamente.
+                if nuevos > 0:
+                    self.log("[♻️] Nuevos datos detectados. Aplicando 'amnesia programada' a la IA...")
+                    ruta_cerebro = self.lstm.ruta_modelo
+                    
+                    if os.path.exists(ruta_cerebro):
+                        os.remove(ruta_cerebro)
+                        self.log("[🧠] El cerebro viejo fue eliminado. El sistema creará uno nuevo, más inteligente, en tu próxima predicción.")
+            
+            self.after(0, actualizar_ui)
+
+        threading.Thread(target=tarea, daemon=True).start()
 
     def run_stats(self):
         tipo = self.juego_var.get()
@@ -217,7 +259,19 @@ class DesktopApp(ctk.CTk):
 
                 self.db.guardar_prediccion(tipo, tiq['nombre'], tiq['numeros'], tiq['sb'], "Portafolio")
 
+            # --- NUEVO: Análisis Cuantitativo contra el Universo de Jugadores ---
+            combinaciones_totales = 15401568
+            apuestas_promedio = 400000
+            prob_caer_hoy = (apuestas_promedio / combinaciones_totales) * 100
+            riesgo_compartido = 2.56 # Distribución de Poisson para 400k apuestas (1 - e^-lambda)
+            
             self.log(f"\n💰 INVERSIÓN TOTAL REQUERIDA: ${costo_total:,.0f} COP")
+            self.log(f"--------------------------------------------------")
+            self.log(f"📊 ANÁLISIS DEL ENTORNO (COMPETENCIA):")
+            self.log(f"   • Universo matemático: {combinaciones_totales:,} combinaciones posibles.")
+            self.log(f"   • Jugadores estimados hoy: ~{apuestas_promedio:,}.")
+            self.log(f"   • Prob. de que alguien gane el acumulado hoy: {prob_caer_hoy:.2f}%")
+            self.log(f"   • Riesgo de premio compartido (si ganamos): {riesgo_compartido}%")
             self.log("==================================================")
             self.log("[💾] Las 4 estrategias han sido guardadas en la Base de Datos.")
         else:
@@ -260,6 +314,52 @@ class DesktopApp(ctk.CTk):
                 self.log("[✅] La base de datos ya está impecable. No se encontraron duplicados.")
         else:
             self.log("[❌] Error crítico al intentar limpiar la base de datos. Asegúrate de haber actualizado 'models/database.py'.")
+
+
+    def run_simulator(self):
+        tipo = self.juego_var.get()
+        self.log(f"\n[🎲] Iniciando Muestreo Negativo (Monte Carlo) para {tipo}...")
+        self.log("[⚠️] Prepárate, inyectando miles de jugadas fantasma en MySQL...")
+        
+        def tarea():
+            # Ejecutamos la simulación pasándole self.log para que hable en pantalla
+            self.simulator.generar_muestreo_negativo(tipo, muestras_por_sorteo=500, log_callback=self.log)
+            
+            def actualizar_ui():
+                self.log("[🚀] Proceso de Fuerza Bruta finalizado.")
+                self.log(f"[🧠] Tu IA ahora tiene un 'océano de fracasos' para aprender a discriminar.")
+            
+            self.after(0, actualizar_ui)
+
+        threading.Thread(target=tarea, daemon=True).start()
+
+    def run_graficas(self):
+        tipo = self.juego_var.get()
+        self.log(f"\n[📈] Generando motor gráfico para {tipo}...")
+        
+        # Generamos la figura desde nuestro nuevo módulo
+        fig = self.visualizer.plot_frecuencia_balotas(tipo)
+        
+        if fig is None:
+            self.log("[❌] Error: No hay datos suficientes para graficar.")
+            return
+
+        # Creamos una ventana emergente
+        ventana_grafica = ctk.CTkToplevel(self)
+        ventana_grafica.title(f"Análisis Visual - {tipo}")
+        ventana_grafica.geometry("1000x550")
+        
+        # Aseguramos que la ventana aparezca en frente
+        ventana_grafica.attributes('-topmost', True)
+        
+        # Incrustamos Matplotlib en la ventana de CustomTkinter
+        canvas = FigureCanvasTkAgg(fig, master=ventana_grafica)
+        canvas.draw()
+        canvas.get_tk_widget().pack(fill="both", expand=True)
+        
+        self.log(f"[✅] Gráfica de calor generada exitosamente en ventana emergente.")
+
+# --- Asegúrate de pegar la función antes de esto ---
 
 if __name__ == "__main__":
     app = DesktopApp()
